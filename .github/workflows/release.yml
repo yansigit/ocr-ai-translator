@@ -1,0 +1,230 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  # ────────────────────────────────────────────
+  # Stage 1: Build staging/prod extension artifacts
+  #   - staging assets are published to GitHub Releases only
+  #   - production Chrome asset can later be published to CWS
+  # ────────────────────────────────────────────
+  build-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Prepare release directories
+        run: |
+          rm -rf dist .output
+          mkdir -p dist
+
+      - name: Build production Chrome extension
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          EXTENSION_VERSION="$VERSION" pnpm zip
+          mv .output/*-chrome.zip "dist/kimchigoose-translator-${VERSION}-prod-chrome.zip"
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          VITE_APP_NAME: Kimchigoose AI Translator
+          VITE_BACKEND_URL: https://translator-api.kimchigoose.com
+
+      - name: Build staging Chrome extension
+        run: |
+          rm -rf .output
+          VERSION="${GITHUB_REF_NAME#v}"
+          EXTENSION_VERSION="$VERSION" pnpm zip
+          mv .output/*-chrome.zip "dist/kimchigoose-translator-${VERSION}-staging-chrome.zip"
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          VITE_APP_NAME: Kimchigoose AI Translator Staging
+          VITE_BACKEND_URL: https://translator-api-staging.kimchigoose.com
+
+      - name: Build production Firefox extension
+        run: |
+          rm -rf .output
+          VERSION="${GITHUB_REF_NAME#v}"
+          EXTENSION_VERSION="$VERSION" pnpm zip:firefox
+          mv .output/*-firefox.zip "dist/kimchigoose-translator-${VERSION}-prod-firefox.zip"
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          VITE_APP_NAME: Kimchigoose AI Translator
+          VITE_BACKEND_URL: https://translator-api.kimchigoose.com
+
+      - name: Build staging Firefox extension
+        run: |
+          rm -rf .output
+          VERSION="${GITHUB_REF_NAME#v}"
+          EXTENSION_VERSION="$VERSION" pnpm zip:firefox
+          mv .output/*-firefox.zip "dist/kimchigoose-translator-${VERSION}-staging-firefox.zip"
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          VITE_APP_NAME: Kimchigoose AI Translator Staging
+          VITE_BACKEND_URL: https://translator-api-staging.kimchigoose.com
+
+      - name: Upload production Chrome zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-production-extension-${{ github.ref_name }}
+          path: dist/*-prod-chrome.zip
+          retention-days: 7
+
+      - name: Upload staging Chrome zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-staging-extension-${{ github.ref_name }}
+          path: dist/*-staging-chrome.zip
+          retention-days: 7
+
+      - name: Upload production Firefox zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: firefox-production-extension-${{ github.ref_name }}
+          path: dist/*-prod-firefox.zip
+          retention-days: 7
+
+      - name: Upload staging Firefox zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: firefox-staging-extension-${{ github.ref_name }}
+          path: dist/*-staging-firefox.zip
+          retention-days: 7
+
+  # ────────────────────────────────────────────
+  # Stage 2: Publish production Chrome build to CWS
+  #   staging builds stay GitHub-only
+  # ────────────────────────────────────────────
+  publish-chrome-production:
+    needs: build-extension
+    if: ${{ vars.CWS_PUBLISH_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    environment: chrome-web-store-production
+    steps:
+      - name: Download production Chrome zip
+        uses: actions/download-artifact@v7
+        with:
+          name: chrome-production-extension-${{ github.ref_name }}
+          path: dist/
+
+      - name: Find zip file
+        id: find-zip
+        run: echo "file=$(ls dist/*.zip | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload & publish production build to Chrome Web Store
+        env:
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          ZIP_PATH: ${{ steps.find-zip.outputs.file }}
+        run: |
+          set -euo pipefail
+
+          # 1. Exchange refresh token for access token
+          HTTP_CODE=$(curl -s -o /tmp/token_resp.json -w "%{http_code}" -X POST \
+            "https://oauth2.googleapis.com/token" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            -d "client_id=${CWS_CLIENT_ID}" \
+            -d "client_secret=${CWS_CLIENT_SECRET}" \
+            -d "refresh_token=${CWS_REFRESH_TOKEN}" \
+            -d "grant_type=refresh_token")
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::Token refresh failed (HTTP ${HTTP_CODE})"
+            cat /tmp/token_resp.json
+            exit 1
+          fi
+
+          ACCESS_TOKEN=$(jq -r '.access_token' /tmp/token_resp.json)
+          if [ -z "$ACCESS_TOKEN" ] || [ "$ACCESS_TOKEN" = "null" ]; then
+            echo "::error::No access_token in response"
+            cat /tmp/token_resp.json
+            exit 1
+          fi
+          echo "::add-mask::${ACCESS_TOKEN}"
+          echo "Access token obtained successfully"
+
+          # 2. Upload zip to Chrome Web Store
+          HTTP_CODE=$(curl -s -o /tmp/upload_resp.json -w "%{http_code}" -X PUT \
+            "https://www.googleapis.com/upload/chromewebstore/v1.1/items/${CWS_EXTENSION_ID}" \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H "x-goog-api-version: 2" \
+            -T "${ZIP_PATH}")
+
+          echo "Upload HTTP status: ${HTTP_CODE}"
+          jq . /tmp/upload_resp.json
+
+          UPLOAD_STATE=$(jq -r '.uploadState' /tmp/upload_resp.json)
+          if [ "$HTTP_CODE" != "200" ] || [ "$UPLOAD_STATE" = "FAILURE" ] || [ "$UPLOAD_STATE" = "NOT_FOUND" ]; then
+            echo "::error::Upload failed (HTTP ${HTTP_CODE}, state: ${UPLOAD_STATE})"
+            exit 1
+          fi
+          echo "Upload state: ${UPLOAD_STATE}"
+
+          # 3. Publish
+          HTTP_CODE=$(curl -s -o /tmp/publish_resp.json -w "%{http_code}" -X POST \
+            "https://www.googleapis.com/chromewebstore/v1.1/items/${CWS_EXTENSION_ID}/publish" \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H "x-goog-api-version: 2" \
+            -H "Content-Length: 0")
+
+          echo "Publish HTTP status: ${HTTP_CODE}"
+          jq . /tmp/publish_resp.json
+
+          PUBLISH_STATUS=$(jq -r '.status[0] // "UNKNOWN"' /tmp/publish_resp.json)
+          if [ "$HTTP_CODE" != "200" ] || [ "$PUBLISH_STATUS" = "ITEM_NOT_FOUND" ]; then
+            echo "::error::Publish failed (HTTP ${HTTP_CODE}, status: ${PUBLISH_STATUS})"
+            exit 1
+          fi
+          echo "Published successfully (status: ${PUBLISH_STATUS})"
+
+  # ────────────────────────────────────────────
+  # Stage 3: Create GitHub Release with all artifacts
+  # ────────────────────────────────────────────
+  github-release:
+    needs: build-extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download production Chrome zip
+        uses: actions/download-artifact@v7
+        with:
+          name: chrome-production-extension-${{ github.ref_name }}
+          path: release-assets/
+
+      - name: Download staging Chrome zip
+        uses: actions/download-artifact@v7
+        with:
+          name: chrome-staging-extension-${{ github.ref_name }}
+          path: release-assets/
+
+      - name: Download production Firefox zip
+        uses: actions/download-artifact@v7
+        with:
+          name: firefox-production-extension-${{ github.ref_name }}
+          path: release-assets/
+
+      - name: Download staging Firefox zip
+        uses: actions/download-artifact@v7
+        with:
+          name: firefox-staging-extension-${{ github.ref_name }}
+          path: release-assets/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*.zip

@@ -1,0 +1,261 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ────────────────────────────────────────────
+  # Change Detection — determines which jobs to run
+  # ────────────────────────────────────────────
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      extension: ${{ steps.filter.outputs.extension }}
+      backend: ${{ steps.filter.outputs.backend }}
+      admin: ${{ steps.filter.outputs.admin }}
+      shared: ${{ steps.filter.outputs.shared }}
+      website: ${{ steps.filter.outputs.website }}
+      ci-config: ${{ steps.filter.outputs.ci-config }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            extension:
+              - 'src/**'
+              - 'assets/**'
+              - 'public/**'
+              - 'test/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'tsconfig.json'
+              - 'wxt.config.ts'
+              - 'vitest.config.ts'
+              - 'eslint.config.js'
+              - 'components.json'
+            backend:
+              - 'backend/src/**'
+              - 'backend/package.json'
+              - 'backend/pnpm-lock.yaml'
+              - 'backend/tsconfig.json'
+              - 'backend/wrangler.toml'
+              - 'backend/vitest.config.ts'
+              - 'backend/vitest.staging.config.ts'
+              - 'backend/drizzle.config.ts'
+            admin:
+              - 'backend/admin-dashboard/**'
+            shared:
+              - 'shared/**'
+            website:
+              - 'website/**'
+            ci-config:
+              - '.github/workflows/**'
+
+      # Save change detection results as artifact for deploy.yml
+      - name: Save change detection results
+        if: github.event_name == 'push'
+        run: |
+          cat <<EOF > changes.json
+          {
+            "extension": "${{ steps.filter.outputs.extension }}",
+            "backend": "${{ steps.filter.outputs.backend }}",
+            "admin": "${{ steps.filter.outputs.admin }}",
+            "shared": "${{ steps.filter.outputs.shared }}",
+            "website": "${{ steps.filter.outputs.website }}",
+            "ci-config": "${{ steps.filter.outputs.ci-config }}"
+          }
+          EOF
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: change-detection
+          path: changes.json
+          retention-days: 1
+
+  # ────────────────────────────────────────────
+  # Extension: Lint + Type Check
+  # ────────────────────────────────────────────
+  extension-lint:
+    needs: changes
+    if: >-
+      needs.changes.outputs.extension == 'true' ||
+      needs.changes.outputs.shared == 'true' ||
+      needs.changes.outputs.ci-config == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check
+
+  # ────────────────────────────────────────────
+  # Extension: Tests
+  # ────────────────────────────────────────────
+  extension-test:
+    needs: changes
+    if: >-
+      needs.changes.outputs.extension == 'true' ||
+      needs.changes.outputs.shared == 'true' ||
+      needs.changes.outputs.ci-config == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:run
+
+  # ────────────────────────────────────────────
+  # Extension: Build
+  # ────────────────────────────────────────────
+  extension-build:
+    needs: changes
+    if: >-
+      needs.changes.outputs.extension == 'true' ||
+      needs.changes.outputs.shared == 'true' ||
+      needs.changes.outputs.ci-config == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          VITE_BACKEND_URL: https://translator-api.kimchigoose.com
+
+  # ────────────────────────────────────────────
+  # Backend: Lint + Type Check
+  # ────────────────────────────────────────────
+  backend-lint:
+    needs: changes
+    if: >-
+      needs.changes.outputs.backend == 'true' ||
+      needs.changes.outputs.shared == 'true' ||
+      needs.changes.outputs.ci-config == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            backend/pnpm-lock.yaml
+      # Root install needed: shared/ imports zod from root node_modules
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+        working-directory: backend
+      - run: pnpm check
+        working-directory: backend
+
+  # ────────────────────────────────────────────
+  # Admin Dashboard: Lint + Build
+  # ────────────────────────────────────────────
+  admin-check:
+    needs: changes
+    if: >-
+      needs.changes.outputs.admin == 'true' ||
+      needs.changes.outputs.shared == 'true' ||
+      needs.changes.outputs.ci-config == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: backend/admin-dashboard/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: backend/admin-dashboard
+      - run: pnpm check
+        working-directory: backend/admin-dashboard
+      - run: pnpm build
+        working-directory: backend/admin-dashboard
+        env:
+          VITE_API_URL: https://translator-api-staging.kimchigoose.com
+
+  # ────────────────────────────────────────────
+  # Website: Lint + Type Check + Test + Build
+  # ────────────────────────────────────────────
+  website-check:
+    needs: changes
+    if: >-
+      needs.changes.outputs.website == 'true' ||
+      needs.changes.outputs.ci-config == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: website
+      - run: pnpm check
+        working-directory: website
+      - run: pnpm lint
+        working-directory: website
+      - run: pnpm test:run
+        working-directory: website
+      - run: pnpm build
+        working-directory: website
+        env:
+          VITE_CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID || secrets.CWS_EXTENSION_ID }}
+
+  # ────────────────────────────────────────────
+  # Gate job — single required status check for branch protection
+  # ────────────────────────────────────────────
+  ci-passed:
+    needs: [changes, extension-lint, extension-test, extension-build, backend-lint, admin-check, website-check]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all required jobs
+        run: |
+          results=(
+            "${{ needs.changes.result }}"
+            "${{ needs.extension-lint.result }}"
+            "${{ needs.extension-test.result }}"
+            "${{ needs.extension-build.result }}"
+            "${{ needs.backend-lint.result }}"
+            "${{ needs.admin-check.result }}"
+            "${{ needs.website-check.result }}"
+          )
+          for r in "${results[@]}"; do
+            if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then
+              echo "::error::Job result: $r"
+              exit 1
+            fi
+          done
+          echo "All CI checks passed (or were correctly skipped)"

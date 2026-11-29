@@ -1,0 +1,44 @@
+Kimchigoose AI Translator
+
+Suggested short summary
+Capture any region on a webpage or image, extract text with OCR, and translate it inline or in the side panel.
+
+Suggested long description
+Kimchigoose AI Translator makes it easier and more enjoyable to understand text that normal page translators often miss. Grab any visible region in Chrome, extract text from screenshots, images, scanned pages, diagrams, comics, product photos, or UI panels, and get a translation without breaking your flow. ✨
+
+Instead of copying text by hand or juggling multiple tools, you can select exactly what you want, run OCR and translation in one step, and see the result where it helps most: right on the page or in the side panel. Simple, quick, and friendly. 😊
+
+Why people use Kimchigoose AI Translator
+- 🖼️ Translate text inside images, screenshots, scanned documents, charts, and visual web content
+- 💬 See results inline on the page or in the side panel, depending on how you like to work
+- ⌨️ Start with keyboard shortcuts or right-click context menus for faster capture
+- 🌍 Auto-detect the source language and translate into 32 target languages
+- 📚 Save translations locally so you can search, copy, revisit, and retry them later
+- 🛟 Keep going when the network is unreliable with optional offline OCR fallback
+
+How it works
+1. Select a region on the current page, or right-click an image. 👆
+2. Kimchigoose captures only the area you choose.
+3. OCR extracts the text and the extension translates it.
+4. Review the result inline or in the side panel, then copy it or find it again in History. ✅
+
+Built for everyday reading and research
+- 📖 Readers moving through multilingual articles, comics, forums, and image-heavy websites
+- 🛍️ Shoppers comparing foreign listings, labels, screenshots, and product images
+- 🔎 Researchers working with scanned references, charts, and embedded text
+- 💻 Developers and designers reading UI screenshots, specs, and visual documentation
+- 🙌 Anyone who wants OCR and translation in one focused workflow
+
+What makes it different
+- 🎯 Region-first workflow: translate only the part you care about instead of the entire page
+- 📝 Inline mode: keep reading with the translation anchored near the selected content
+- 📌 Side panel mode: review the full result, segments, and saved history in one place
+- 🗂️ Local history controls: keep a personal archive in this browser profile or turn it off anytime
+- ⚙️ Optional offline fallback: use Tesseract OCR when the server is unreachable
+
+Privacy and control
+- 🔒 Translation history is stored locally in your browser profile when history is enabled
+- 🧹 You can clear saved history at any time and adjust image quality and processing behavior in settings
+- ✂️ The extension captures the region you select so it can extract and translate the visible text
+
+If you regularly run into text inside images, screenshots, or mixed-language pages, Kimchigoose AI Translator gives you a faster, friendlier way to understand it. Install it, select what you want to read, and enjoy smoother reading without leaving the page. 🚀

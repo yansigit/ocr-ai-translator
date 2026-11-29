@@ -1,0 +1,55 @@
+
+# START Ruler Generated Files
+/.codex/config.toml
+/.codex/config.toml.bak
+/.mcp.json
+/.mcp.json.bak
+/.vscode/mcp.json
+/.vscode/mcp.json.bak
+/AGENTS.md
+/AGENTS.md.bak
+/CLAUDE.md
+/CLAUDE.md.bak
+/opencode.json
+/opencode.json.bak
+# Project outputs
+node_modules/
+.output/
+.wxt/
+coverage/
+dist/
+public/tesseract/
+.tmp/
+.dev.vars
+.dev.vars.*
+backend/.dev.vars
+backend/.dev.vars.*
+# Planning docs (generated, not source)
+*_PLAN.md
+*_REPORT.md
+*_RESULT.md
+# END Ruler Generated Files
+
+# Skills
+.agents/skills
+.claude/skills
+skills-lock.json
+
+# Claude settings
+.claude/settings.json
+
+# Environment files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# OS / IDE junk
+.DS_Store
+.idea/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Test results
+test-results/
+backend/test-results/

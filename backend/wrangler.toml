@@ -1,0 +1,104 @@
+name = "kimchigoose-translator-api"
+main = "src/index.ts"
+compatibility_date = "2026-03-31"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "translator-api.kimchigoose.com", custom_domain = true }
+]
+
+# Resolve shared/ imports that reference packages in backend/node_modules
+[alias]
+"zod" = "./node_modules/zod/index.js"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[placement]
+mode = "smart"
+
+[observability]
+enabled = true
+head_sampling_rate = 0.1
+
+[durable_objects]
+bindings = [
+  { name = "RATE_LIMITER", class_name = "RateLimiterDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiterDO"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kimchigoose-translator-db"
+database_id = "13391ce4-51a2-4ad4-8e11-f8bb33231ec9"
+migrations_dir = "src/db/migrations"
+
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "df2bf27204f54462af245ffb4378975b"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "bf670ab161ce42e5bd199ac49f5c101e"
+
+[vars]
+ENVIRONMENT = "production"
+CORS_ORIGINS = "https://translator-admin.kimchigoose.com,https://kimchigoose-translator-admin.pages.dev"
+APP_URL = "https://translator.kimchigoose.com"
+SENDER_EMAIL = "donotreply@kimchigoose.com"
+CHROME_EXTENSION_ID = "gobhjkphnkdankfjkdbngljbefbkgmhf"
+
+# Secrets — managed in GitHub environment secrets (staging / production),
+# synced to Cloudflare Workers via `wrangler secret bulk` during deploy.
+# See .github/workflows/deploy.yml for the sync step.
+#
+# Required secrets:
+#   JWT_SECRET
+#   STRIPE_SECRET_KEY
+#   STRIPE_WEBHOOK_SECRET
+#   ENCRYPTION_KEY
+#   MAILJET_API_KEY
+#   MAILJET_SECRET_KEY
+#   STAGING_TEST_SECRET  (staging only)
+
+[env.staging.observability]
+enabled = true
+head_sampling_rate = 1
+
+[env.staging.triggers]
+crons = ["0 * * * *"]
+
+[env.staging]
+name = "kimchigoose-translator-api-staging"
+workers_dev = true
+routes = [
+  { pattern = "translator-api-staging.kimchigoose.com", custom_domain = true }
+]
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+CORS_ORIGINS = "http://localhost:5173,http://localhost:5174,https://kimchigoose-translator-admin-staging.pages.dev,https://translator-admin-staging.kimchigoose.com"
+APP_URL = "https://translator-staging.kimchigoose.com"
+SENDER_EMAIL = "donotreply@kimchigoose.com"
+
+[env.staging.durable_objects]
+bindings = [
+  { name = "RATE_LIMITER", class_name = "RateLimiterDO" }
+]
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "kimchigoose-translator-staging-db"
+database_id = "f9c49a33-276d-4849-b33a-a9433b5aa84a"
+migrations_dir = "src/db/migrations"
+
+[[env.staging.kv_namespaces]]
+binding = "SESSIONS"
+id = "5dec231c24b54121bd1e1566a0e64321"
+
+[[env.staging.kv_namespaces]]
+binding = "CACHE"
+id = "7d87afde10594000b968af10a5177d89"

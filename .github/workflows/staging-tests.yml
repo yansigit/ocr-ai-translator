@@ -1,0 +1,129 @@
+name: Staging Tests (Manual)
+
+on:
+  # Manual trigger only — staging tests now run inline in deploy.yml
+  # Use this workflow to re-run staging tests on-demand without redeploying
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Override staging API base URL'
+        required: false
+        type: string
+
+concurrency:
+  group: staging-tests
+  cancel-in-progress: true
+
+jobs:
+  staging-smoke:
+    name: Staging Smoke Tests
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: write
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: backend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: backend
+
+      - name: Wait for staging to be reachable
+        run: |
+          BASE="${{ inputs.base_url || secrets.STAGING_BASE_URL || 'https://translator-api-staging.kimchigoose.com' }}"
+          WORKERS_DEV="https://kimchigoose-translator-api-staging.sonichicloud.workers.dev"
+
+          # Phase 1: Verify Worker is running via workers.dev (bypasses Cloudflare proxy/WAF)
+          echo "Phase 1: Checking Worker via workers.dev ..."
+          for i in $(seq 1 15); do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$WORKERS_DEV/health" 2>/dev/null || echo "000")
+            if [[ "$HTTP_CODE" == "200" ]]; then
+              echo "✓ Worker is alive on workers.dev (attempt $i)"
+              break
+            fi
+            echo "  Attempt $i/15: HTTP $HTTP_CODE — retrying in 3s..."
+            if [[ "$i" == "15" ]]; then
+              echo "::error::Worker not responding on workers.dev after 45s"
+              exit 1
+            fi
+            sleep 3
+          done
+
+          # Phase 2: Wait for custom domain (DNS + SSL can take up to 120s on first setup)
+          # Accept 200 or 403 — a 403 means Cloudflare's proxy is responding (WAF/bot rules may block CI runner IPs)
+          echo "Phase 2: Waiting for $BASE/health ..."
+          for i in $(seq 1 40); do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$BASE/health" 2>/dev/null || echo "000")
+            if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "403" ]]; then
+              echo "✓ Staging is live at $BASE (attempt $i, ~$((i*3))s, HTTP $HTTP_CODE)"
+              exit 0
+            fi
+            echo "  Attempt $i/40: HTTP $HTTP_CODE — retrying in 3s..."
+            sleep 3
+          done
+          echo "::error::Custom domain $BASE not reachable after 120s"
+          exit 1
+
+      - name: Run staging integration tests
+        run: pnpm test:staging
+        working-directory: backend
+        env:
+          STAGING_BASE_URL: ${{ inputs.base_url || secrets.STAGING_BASE_URL || 'https://kimchigoose-translator-api-staging.sonichicloud.workers.dev' }}
+          STAGING_ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+          STAGING_TEST_SECRET: ${{ secrets.STAGING_TEST_SECRET }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-test-results
+          path: backend/test-results/
+          retention-days: 7
+
+      - name: Publish test report
+        if: always()
+        uses: dorny/test-reporter@v3
+        with:
+          name: Staging Test Results
+          path: backend/test-results/staging-results.xml
+          reporter: jest-junit
+          fail-on-error: true
+
+  notify-failure:
+    name: Notify on Failure
+    needs: staging-smoke
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summary
+        run: |
+          echo "## ❌ Staging Tests Failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Staging integration tests failed after deployment." >> "$GITHUB_STEP_SUMMARY"
+          echo "Check the [test results](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details." >> "$GITHUB_STEP_SUMMARY"
+
+  notify-success:
+    name: Notify on Success
+    needs: staging-smoke
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summary
+        run: |
+          echo "## ✅ Staging Tests Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "All staging integration tests passed successfully." >> "$GITHUB_STEP_SUMMARY"
