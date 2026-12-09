@@ -1,61 +1,65 @@
-import { AlertTriangle, Info, Keyboard, ScanSearch } from 'lucide-react';
+import { AlertCircle, ChevronDown, Loader2, ScanText } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { ImagePreview } from '@/components/ImagePreview';
 import { SegmentView } from '@/components/SegmentView';
-import { StatusIndicator } from '@/components/StatusIndicator';
 import { TranslationCard } from '@/components/TranslationCard';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import type { TranslationStatus } from '@/lib/types';
 import { useTranslation } from '@/hooks/useTranslation';
+
+const SHORTCUT_HINT = /Mac/i.test(navigator.platform) ? '⌘⇧Y' : 'Ctrl+Shift+Y';
+const BUSY: TranslationStatus[] = ['capturing', 'processing', 'streaming'];
+
+const STATUS_COPY: Partial<Record<TranslationStatus, string>> = {
+  selecting: 'Drag over the page to select text',
+  capturing: 'Capturing…',
+  processing: 'Reading and translating…',
+  streaming: 'Translating…',
+};
+
+const shortcuts = [
+  {
+    title: 'Region to side panel',
+    shortcut: 'Command+Shift+Y / Ctrl+Shift+Y',
+    description: 'Opens the selection overlay and shows the full result here.',
+  },
+  {
+    title: 'Inline translate',
+    shortcut: 'Command+Shift+L / Ctrl+Shift+L',
+    description: 'Shows the result right on the page and also saves it to History.',
+  },
+];
 
 export function TranslationView() {
   const { state, triggerCapture } = useTranslation();
-
-  const shortcuts = [
-    {
-      title: 'Region to side panel',
-      shortcut: 'Command+Shift+Y / Ctrl+Shift+Y',
-      description: 'Opens the selection overlay and shows the full result in the Translate tab.',
-    },
-    {
-      title: 'Inline translate',
-      shortcut: 'Command+Shift+L / Ctrl+Shift+L',
-      description: 'Shows the result directly on the page and also saves it to History.',
-    },
-  ];
+  const busy = BUSY.includes(state.status);
 
   return (
-    <div className="space-y-4 animate-rise">
-      <Card className="space-y-4 overflow-hidden bg-[linear-gradient(135deg,color-mix(in_srgb,var(--secondary)_42%,transparent),transparent_60%),linear-gradient(180deg,color-mix(in_srgb,var(--card)_92%,transparent),transparent)]">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Current run</p>
-            <h2 className="font-display text-lg font-semibold text-foreground">Select a region and translate it.</h2>
-          </div>
-          <StatusIndicator status={state.status} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          The extension captures the selected viewport region, crops it offscreen, runs OCR plus translation, and stores the result locally.
-        </p>
-        <Button className="w-full rounded-[22px] py-3 text-base" onClick={() => void triggerCapture()}>
-          <ScanSearch className="h-5 w-5" />
-          Select Region To Translate
+    <div className="animate-rise space-y-6">
+      <div className="space-y-2">
+        <Button className="min-h-12 w-full text-base" disabled={busy} onClick={() => void triggerCapture()}>
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" strokeWidth={2} /> : <ScanText className="h-5 w-5" strokeWidth={2} />}
+          {busy ? STATUS_COPY[state.status] : 'Select area to translate'}
         </Button>
-      </Card>
-
-      <ImagePreview src={state.imagePreview} />
+        <p aria-live="polite" className="min-h-4 text-center text-xs text-muted-foreground">
+          {state.status === 'selecting' ? STATUS_COPY.selecting : `Or press ${SHORTCUT_HINT} on any page`}
+        </p>
+      </div>
 
       {state.error ? (
-        <Card className="border-destructive/40 bg-destructive/8 text-destructive">
-          <div className="flex gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5" />
-            <div>
-              <p className="font-semibold">Translation failed</p>
-              <p className="mt-1 text-sm text-destructive/80">{state.error}</p>
-            </div>
+        <div className="flex gap-3 rounded-[var(--radius)] bg-destructive/8 p-4" role="alert">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" strokeWidth={2} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-foreground">Couldn't translate that</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{state.error}</p>
+            <button className="mt-2 text-sm font-semibold text-foreground underline underline-offset-2" onClick={() => void triggerCapture()} type="button">
+              Try again
+            </button>
           </div>
-        </Card>
+        </div>
       ) : null}
+
+      <ImagePreview src={state.imagePreview} />
 
       {state.result ? (
         <>
@@ -66,50 +70,36 @@ export function TranslationView() {
 
       {state.status === 'idle' && !state.result ? (
         <EmptyState
-          description="Use the capture button above, or trigger the keyboard shortcut to start selecting text on the active page."
-          icon={<ScanSearch className="h-6 w-6" />}
-          title="No translation yet"
+          description="Select any area on a page, even text inside images, and the translation shows up here."
+          icon={<ScanText className="h-10 w-10" strokeWidth={1.5} />}
+          title="Translate what you see"
         />
       ) : null}
 
-      <Card className="space-y-4">
-        <div className="flex items-start gap-3">
-          <Keyboard className="mt-0.5 h-5 w-5 text-primary" />
-          <div>
-            <h3 className="font-display text-base font-semibold text-foreground">Shortcuts and modes</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Use whichever flow fits the page you are translating.</p>
-          </div>
-        </div>
-        <div className="space-y-3">
+      <details className="group border-t border-divider">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between text-sm font-semibold text-foreground">
+          Shortcuts and modes
+          <ChevronDown className="h-4 w-4 transition-transform duration-200 group-open:rotate-180" strokeWidth={2} />
+        </summary>
+        <ul className="divide-y divide-divider">
           {shortcuts.map((item) => (
-            <div className="rounded-2xl border border-border/70 bg-card/60 px-3 py-3" key={item.shortcut}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-foreground">{item.title}</p>
-                <span className="rounded-full border border-border/70 bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                  {item.shortcut}
-                </span>
+            <li className="py-3" key={item.shortcut}>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <p className="text-sm text-foreground">{item.title}</p>
+                <kbd className="rounded-md border border-border px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground">{item.shortcut}</kbd>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">{item.description}</p>
-            </div>
+              <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+            </li>
           ))}
-        </div>
-      </Card>
-
-      <Card className="space-y-4">
-        <div className="flex items-start gap-3">
-          <Info className="mt-0.5 h-5 w-5 text-primary" />
-          <div>
-            <h3 className="font-display text-base font-semibold text-foreground">Quick guide</h3>
-            <p className="mt-1 text-sm text-muted-foreground">A few points that make the extension easier to use.</p>
-          </div>
-        </div>
-        <div className="space-y-3 text-sm text-muted-foreground">
-          <p>1. Drag a selection over visible text or images on a standard web page.</p>
-          <p>2. Use inline mode when you want the result anchored near the selected content without opening the side panel.</p>
-          <p>3. Open the History tab to revisit saved translations, copy results, or retry the same capture.</p>
-          <p>4. Browser-internal pages such as extension pages or settings pages may block selection overlays.</p>
-        </div>
-      </Card>
+        </ul>
+        <h3 className="pt-4 text-sm font-semibold text-foreground">Quick guide</h3>
+        <ul className="list-disc space-y-1.5 pb-4 pl-5 pt-2 text-xs text-muted-foreground">
+          <li>Drag a selection over visible text or images on a standard web page.</li>
+          <li>Use inline mode to keep the result next to the content without opening this panel.</li>
+          <li>Open the History tab to revisit saved translations, copy results, or retry the same capture.</li>
+          <li>Browser pages such as settings or other extensions block the selection overlay.</li>
+        </ul>
+      </details>
     </div>
   );
 }

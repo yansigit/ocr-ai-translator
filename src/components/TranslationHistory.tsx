@@ -1,7 +1,5 @@
-import { Clock3, Copy, RefreshCcw, Trash2 } from 'lucide-react';
+import { Copy, RefreshCcw, Trash2 } from 'lucide-react';
 import type { TranslationHistoryItem } from '@/lib/types';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { copyText } from '@/utils/image';
 import { getLanguageLabel } from '@/utils/languages';
 
@@ -11,40 +9,46 @@ interface TranslationHistoryProps {
   onRetry: (id: string) => void;
 }
 
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+function timeAgo(timestamp: number): string {
+  const minutes = Math.round((timestamp - Date.now()) / 60_000);
+  if (Math.abs(minutes) < 60) return relative.format(minutes, 'minute');
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return relative.format(hours, 'hour');
+  return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+const iconButton = 'inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
+
 export function TranslationHistory({ items, onDelete, onRetry }: TranslationHistoryProps) {
   return (
-    <div className="space-y-3">
+    <ul className="divide-y divide-divider">
       {items.map((item) => (
-        <Card className="space-y-3" key={item.id}>
-          <div className="flex gap-3">
-            <img alt="Captured translation preview" className="h-20 w-20 rounded-2xl border border-border/60 object-cover" src={item.imagePreview} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Clock3 className="h-3.5 w-3.5" />
-                {new Date(item.timestamp).toLocaleString()}
-              </div>
-              <p className="mt-2 line-clamp-2 text-sm font-medium text-foreground">{item.result.originalText || 'No text detected.'}</p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {getLanguageLabel(item.result.targetLanguage)}
+        <li className="flex gap-3 py-4" key={item.id}>
+          <img alt="" className="h-14 w-14 shrink-0 rounded-lg bg-muted object-cover" src={item.imagePreview} />
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 text-sm font-medium text-foreground">{item.result.translatedText || 'No translation available.'}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.result.originalText || 'No text detected.'}</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="truncate text-xs text-muted-foreground">
+                <time dateTime={new Date(item.timestamp).toISOString()}>{timeAgo(item.timestamp)}</time> · {getLanguageLabel(item.result.targetLanguage)}
               </p>
+              <div className="-mr-2 flex shrink-0">
+                <button aria-label="Copy translation" className={iconButton} onClick={() => void copyText(item.result.translatedText)} title="Copy translation" type="button">
+                  <Copy className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+                <button aria-label="Translate again" className={iconButton} onClick={() => onRetry(item.id)} title="Translate again" type="button">
+                  <RefreshCcw className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+                <button aria-label="Delete" className={`${iconButton} hover:text-destructive`} onClick={() => onDelete(item.id)} title="Delete" type="button">
+                  <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+              </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button className="flex-1 min-w-0" onClick={() => void copyText(item.result.translatedText)} variant="secondary">
-              <Copy className="h-4 w-4" />
-              Copy
-            </Button>
-            <Button className="flex-1 min-w-0" onClick={() => onRetry(item.id)} variant="ghost">
-              <RefreshCcw className="h-4 w-4" />
-              Retry
-            </Button>
-            <Button className="flex-1 min-w-0" onClick={() => onDelete(item.id)} variant="danger">
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </Button>
-          </div>
-        </Card>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

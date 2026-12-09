@@ -56,7 +56,7 @@ describe('HistoryView', () => {
 
     render(<HistoryView />);
 
-    await screen.findByText('No history matches');
+    await screen.findByText('No translations yet');
 
     await chrome.storage.local.set({ history: [createHistoryItem()] });
 
@@ -91,6 +91,6 @@ describe('HistoryView', () => {
     });
 
     expect(screen.getByText('こんにちは')).toBeInTheDocument();
-    expect(screen.queryByText('No history matches')).not.toBeInTheDocument();
+    expect(screen.queryByText('No translations yet')).not.toBeInTheDocument();
   });
 });

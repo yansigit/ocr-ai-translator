@@ -32,16 +32,15 @@ export class SelectionOverlayController {
       }
       .instructions {
         position: absolute;
-        top: 20px;
+        top: 16px;
         left: 50%;
         transform: translateX(-50%);
-        padding: 10px 16px;
+        padding: 10px 18px;
         border-radius: 999px;
-        background: rgba(17, 24, 39, 0.84);
-        color: white;
-        font: 600 13px/1.2 system-ui, sans-serif;
-        letter-spacing: 0.01em;
-        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.28);
+        background: #ffffff;
+        color: #222222;
+        font: 500 14px/20px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.18);
         pointer-events: none;
       }
       canvas {
@@ -57,7 +56,7 @@ export class SelectionOverlayController {
 
     this.instructions = document.createElement('div');
     this.instructions.className = 'instructions';
-    this.instructions.textContent = 'Drag to select a region. Press Esc to cancel.';
+    this.instructions.textContent = 'Drag over the text to translate · Esc to cancel';
 
     this.canvas = document.createElement('canvas');
     this.canvas.width = window.innerWidth * window.devicePixelRatio;
@@ -132,7 +131,7 @@ export class SelectionOverlayController {
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.context.clearRect(0, 0, width, height);
-    this.context.fillStyle = 'rgba(15, 23, 42, 0.32)';
+    this.context.fillStyle = 'rgba(0, 0, 0, 0.4)';
     this.context.fillRect(0, 0, width, height);
 
     if (!this.currentRect.width || !this.currentRect.height) {
@@ -141,24 +140,28 @@ export class SelectionOverlayController {
 
     const rect = this.currentRect;
     this.context.clearRect(rect.x, rect.y, rect.width, rect.height);
-    this.context.strokeStyle = '#f59e0b';
+    // White edge with a faint dark halo stays visible on both light and dark pages.
+    this.context.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    this.context.lineWidth = 4;
+    this.context.strokeRect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2);
+    this.context.strokeStyle = '#ffffff';
     this.context.lineWidth = 2;
-    this.context.setLineDash([8, 4]);
-    this.context.strokeRect(rect.x, rect.y, rect.width, rect.height);
-    this.context.setLineDash([]);
+    this.context.strokeRect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2);
     this.drawDimensions(rect);
   }
 
   private drawDimensions(rect: SelectionRect): void {
-    const label = `${Math.round(rect.width)} x ${Math.round(rect.height)}`;
-    this.context.font = '600 12px system-ui, sans-serif';
-    const labelWidth = this.context.measureText(label).width + 18;
+    const label = `${Math.round(rect.width)} × ${Math.round(rect.height)}`;
+    this.context.font = '500 12px ui-sans-serif, system-ui, sans-serif';
+    const labelWidth = this.context.measureText(label).width + 20;
     const x = rect.x;
-    const y = Math.max(26, rect.y - 8);
+    const y = Math.max(30, rect.y - 8);
 
-    this.context.fillStyle = 'rgba(15, 23, 42, 0.82)';
-    this.context.fillRect(x, y - 20, labelWidth, 20);
-    this.context.fillStyle = '#fff';
-    this.context.fillText(label, x + 9, y - 6);
+    this.context.fillStyle = '#ffffff';
+    this.context.beginPath();
+    this.context.roundRect(x, y - 22, labelWidth, 22, 11);
+    this.context.fill();
+    this.context.fillStyle = '#222222';
+    this.context.fillText(label, x + 10, y - 7);
   }
 }

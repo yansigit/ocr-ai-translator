@@ -1,9 +1,7 @@
-import { ArchiveX, Eraser } from 'lucide-react';
+import { History, SearchX } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
 import { TranslationHistory } from '@/components/TranslationHistory';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,42 +22,52 @@ export function HistoryView() {
   });
 
   return (
-    <div className="space-y-4 animate-rise">
-      <Card className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-semibold">History</h2>
-            <p className="text-sm text-muted-foreground">Stored locally on this browser profile.</p>
-          </div>
-          <Button onClick={() => void clearAll()} variant="ghost">
-            <Eraser className="h-4 w-4" />
+    <div className="animate-rise space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[22px] font-semibold leading-[26px] tracking-[-0.02em]">History</h2>
+        {history.length ? (
+          <button
+            className="text-sm font-semibold text-foreground underline underline-offset-2"
+            onClick={() => {
+              if (window.confirm('Delete all saved translations? This cannot be undone.')) void clearAll();
+            }}
+            type="button"
+          >
             Clear all
-          </Button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
-          <Input placeholder="Search original or translated text" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <Select value={language} onChange={(event) => setLanguage(event.target.value)}>
-            <option value="all">All languages</option>
-            {TARGET_LANGUAGES.map((item) => (
-              <option key={item.code} value={item.code}>{item.name}</option>
-            ))}
-          </Select>
-        </div>
-      </Card>
+          </button>
+        ) : null}
+      </div>
+      <div className="grid grid-cols-[1fr_8.5rem] gap-2">
+        <Input aria-label="Search history" className="rounded-full px-4" placeholder="Search translations" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <Select aria-label="Filter by language" className="rounded-full" value={language} onChange={(event) => setLanguage(event.target.value)}>
+          <option value="all">All languages</option>
+          {TARGET_LANGUAGES.map((item) => (
+            <option key={item.code} value={item.code}>{item.name}</option>
+          ))}
+        </Select>
+      </div>
 
       {isLoading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
+        <div className="space-y-4 pt-2">
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
         </div>
       ) : null}
 
       {!isLoading && !filteredHistory.length ? (
-        <EmptyState
-          description="Completed translations appear here so you can copy or retry them later."
-          icon={<ArchiveX className="h-6 w-6" />}
-          title="No history matches"
-        />
+        history.length ? (
+          <EmptyState
+            description="Try a different word or language."
+            icon={<SearchX className="h-10 w-10" strokeWidth={1.5} />}
+            title="No history matches"
+          />
+        ) : (
+          <EmptyState
+            description="Translations you make are saved on this browser so you can copy or redo them later."
+            icon={<History className="h-10 w-10" strokeWidth={1.5} />}
+            title="No translations yet"
+          />
+        )
       ) : null}
 
       {!isLoading && filteredHistory.length ? (

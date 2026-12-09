@@ -1,7 +1,7 @@
 import { UserPlus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardDescription, CardTitle } from '@/components/ui/card';
+import { CardDescription, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 
 interface RegisterViewProps {
@@ -22,15 +22,15 @@ export function RegisterView({ onRegister, onSwitchToLogin, isLoading, error }: 
   };
 
   return (
-    <div className="flex min-h-[400px] flex-col items-center justify-center px-4">
-      <Card className="w-full max-w-sm space-y-4">
-        <div className="text-center">
-          <CardTitle className="text-xl">Create account</CardTitle>
-          <CardDescription>Sign up to start translating</CardDescription>
+    <div className="animate-rise">
+      <div className="space-y-6">
+        <div>
+          <CardTitle className="text-[22px] leading-[26px] tracking-[-0.02em]">Sign up</CardTitle>
+          <CardDescription>Free accounts get more daily translations.</CardDescription>
         </div>
 
-        <form className="space-y-3" onSubmit={handleSubmit}>
-          <label className="space-y-1.5 text-sm">
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <label className="block space-y-1.5 text-sm">
             <span className="block font-medium text-foreground">Name (optional)</span>
             <Input
               autoComplete="name"
@@ -39,7 +39,7 @@ export function RegisterView({ onRegister, onSwitchToLogin, isLoading, error }: 
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <label className="space-y-1.5 text-sm">
+          <label className="block space-y-1.5 text-sm">
             <span className="block font-medium text-foreground">Email</span>
             <Input
               autoComplete="email"
@@ -50,7 +50,7 @@ export function RegisterView({ onRegister, onSwitchToLogin, isLoading, error }: 
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="space-y-1.5 text-sm">
+          <label className="block space-y-1.5 text-sm">
             <span className="block font-medium text-foreground">Password</span>
             <Input
               autoComplete="new-password"
@@ -64,7 +64,7 @@ export function RegisterView({ onRegister, onSwitchToLogin, isLoading, error }: 
           </label>
 
           {error ? (
-            <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+            <p className="rounded-lg bg-destructive/8 px-3 py-2 text-sm text-destructive">{error}</p>
           ) : null}
 
           <Button className="w-full" disabled={isLoading} type="submit">
@@ -76,14 +76,14 @@ export function RegisterView({ onRegister, onSwitchToLogin, isLoading, error }: 
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{' '}
           <button
-            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+            className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
             onClick={onSwitchToLogin}
             type="button"
           >
             Sign in
           </button>
         </p>
-      </Card>
+      </div>
     </div>
   );
 }
