@@ -1,7 +1,7 @@
 import { LogIn } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardDescription, CardTitle } from '@/components/ui/card';
+import { CardDescription, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 
 interface LoginViewProps {
@@ -21,15 +21,15 @@ export function LoginView({ onLogin, onSwitchToRegister, isLoading, error }: Log
   };
 
   return (
-    <div className="flex min-h-[400px] flex-col items-center justify-center px-4">
-      <Card className="w-full max-w-sm space-y-4">
-        <div className="text-center">
-          <CardTitle className="text-xl">Welcome back</CardTitle>
-          <CardDescription>Sign in to your account to continue</CardDescription>
+    <div className="animate-rise">
+      <div className="space-y-6">
+        <div>
+          <CardTitle className="text-[22px] leading-[26px] tracking-[-0.02em]">Log in</CardTitle>
+          <CardDescription>Log in to keep translating.</CardDescription>
         </div>
 
-        <form className="space-y-3" onSubmit={handleSubmit}>
-          <label className="space-y-1.5 text-sm">
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <label className="block space-y-1.5 text-sm">
             <span className="block font-medium text-foreground">Email</span>
             <Input
               autoComplete="email"
@@ -40,7 +40,7 @@ export function LoginView({ onLogin, onSwitchToRegister, isLoading, error }: Log
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="space-y-1.5 text-sm mt-4">
+          <label className="block space-y-1.5 text-sm">
             <span className="block font-medium text-foreground">Password</span>
             <Input
               autoComplete="current-password"
@@ -54,10 +54,10 @@ export function LoginView({ onLogin, onSwitchToRegister, isLoading, error }: Log
           </label>
 
           {error ? (
-            <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+            <p className="rounded-lg bg-destructive/8 px-3 py-2 text-sm text-destructive">{error}</p>
           ) : null}
 
-          <Button className="w-full mt-4" disabled={isLoading} type="submit">
+          <Button className="min-h-12 w-full text-base" disabled={isLoading} type="submit">
             <LogIn className="h-4 w-4" />
             {isLoading ? 'Signing in...' : 'Sign in'}
           </Button>
@@ -66,14 +66,14 @@ export function LoginView({ onLogin, onSwitchToRegister, isLoading, error }: Log
         <p className="text-center text-sm text-muted-foreground">
           Don't have an account?{' '}
           <button
-            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+            className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
             onClick={onSwitchToRegister}
             type="button"
           >
             Create one
           </button>
         </p>
-      </Card>
+      </div>
     </div>
   );
 }

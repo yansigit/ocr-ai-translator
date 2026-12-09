@@ -1,113 +1,117 @@
 import type { InlineErrorPayload, InlineLoadingPayload, InlineResultPayload } from '@/lib/types';
+import { getLanguageLabel } from '@/utils/languages';
 
 const OVERLAY_OFFSET_Y = 8;
-const MAX_WIDTH = 420;
-const MIN_WIDTH = 200;
+const MAX_WIDTH = 380;
+const MIN_WIDTH = 280;
+const LOW_CONFIDENCE = 0.8;
+
+const ICON_COPY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const ICON_CLOSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const ICON_ALERT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>';
 
 /**
  * Manages persistent inline translation result overlays on the page.
  * Each overlay is anchored just below the selected region in document-absolute
- * coordinates so it scrolls with the page. Click to dismiss.
+ * coordinates so it scrolls with the page. Drag by the header; close with × or Esc.
  */
 export class InlineResultManager {
   private overlays = new Map<string, HTMLDivElement>();
 
-  showLoading(payload: InlineLoadingPayload): void {
-    this.removeOverlay(payload.id);
+  constructor() {
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !this.overlays.size) return;
+      const lastId = Array.from(this.overlays.keys()).pop();
+      if (lastId) this.removeOverlay(lastId);
+    });
+  }
 
-    const host = this.createHost(payload.id, payload.rect, payload.scrollX, payload.scrollY);
-    const shadow = host.attachShadow({ mode: 'open' });
-    shadow.appendChild(this.createStyles());
+  showLoading(payload: InlineLoadingPayload): void {
+    const { shadow, host } = this.mount(payload.id, payload.rect, payload.scrollX, payload.scrollY);
 
     const container = document.createElement('div');
     container.className = 'container loading';
-    container.innerHTML = `
-      <div class="spinner"></div>
-      <span class="loading-text">Translating…</span>
-    `;
+    container.setAttribute('role', 'status');
+    container.innerHTML = '<div class="spinner" aria-hidden="true"></div><span class="loading-text">Translating…</span>';
 
     shadow.appendChild(container);
-    document.documentElement.appendChild(host);
-    this.overlays.set(payload.id, host);
-    this.addInteractionListeners(host, payload.id);
-    this.clampToViewport(host);
+    this.attach(payload.id, host, container);
   }
 
   showResult(payload: InlineResultPayload): void {
-    this.removeOverlay(payload.id);
-
-    const host = this.createHost(payload.id, payload.rect, payload.scrollX, payload.scrollY);
-    const shadow = host.attachShadow({ mode: 'open' });
-    shadow.appendChild(this.createStyles());
+    const { shadow, host } = this.mount(payload.id, payload.rect, payload.scrollX, payload.scrollY);
+    const { result } = payload;
 
     const container = document.createElement('div');
-    container.className = 'container result';
+    container.className = 'container';
+    container.setAttribute('role', 'dialog');
+    container.setAttribute('aria-label', 'Translation');
 
-    const header = document.createElement('div');
-    header.className = 'header';
-    header.innerHTML = `
-      <span class="lang">${this.escapeHtml(payload.result.sourceLanguage)} → ${this.escapeHtml(payload.result.targetLanguage)}</span>
-      <span class="confidence">${Math.round(payload.result.confidence * 100)}%</span>
-    `;
+    const header = this.createHeader(
+      `${getLanguageLabel(result.sourceLanguage)} → ${getLanguageLabel(result.targetLanguage)}`,
+      payload.id,
+      result.translatedText || null,
+    );
 
     const body = document.createElement('div');
     body.className = 'body';
+    body.setAttribute('aria-live', 'polite');
 
-    if (payload.result.translatedText) {
+    if (result.translatedText) {
       const translated = document.createElement('p');
       translated.className = 'translated';
-      translated.textContent = payload.result.translatedText;
+      translated.textContent = result.translatedText;
       body.appendChild(translated);
 
-      if (payload.result.originalText && payload.result.originalText !== payload.result.translatedText) {
+      if (result.confidence < LOW_CONFIDENCE) {
+        const warn = document.createElement('p');
+        warn.className = 'warn';
+        warn.textContent = `Some text was hard to read (${Math.round(result.confidence * 100)}% confidence).`;
+        body.appendChild(warn);
+      }
+
+      if (result.originalText && result.originalText !== result.translatedText) {
+        const details = document.createElement('details');
+        details.className = 'original';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Show original';
         const original = document.createElement('p');
-        original.className = 'original';
-        original.textContent = payload.result.originalText;
-        body.appendChild(original);
+        original.textContent = result.originalText;
+        details.append(summary, original);
+        details.addEventListener('toggle', () => {
+          summary.textContent = details.open ? 'Hide original' : 'Show original';
+        });
+        body.appendChild(details);
       }
     } else {
       const empty = document.createElement('p');
       empty.className = 'empty';
-      empty.textContent = 'No text detected.';
+      empty.textContent = 'No text found in that area. Try selecting a larger region.';
       body.appendChild(empty);
     }
 
-    const hint = document.createElement('div');
-    hint.className = 'hint';
-    hint.textContent = 'Drag to move · Click to dismiss';
-
-    container.append(header, body, hint);
+    container.append(header, body);
     shadow.appendChild(container);
-    document.documentElement.appendChild(host);
-    this.overlays.set(payload.id, host);
-    this.addInteractionListeners(host, payload.id);
-    this.clampToViewport(host);
+    this.attach(payload.id, host, header);
   }
 
   showError(payload: InlineErrorPayload): void {
-    this.removeOverlay(payload.id);
-
-    const host = this.createHost(payload.id, payload.rect, payload.scrollX, payload.scrollY);
-    const shadow = host.attachShadow({ mode: 'open' });
-    shadow.appendChild(this.createStyles());
+    const { shadow, host } = this.mount(payload.id, payload.rect, payload.scrollX, payload.scrollY);
 
     const container = document.createElement('div');
     container.className = 'container error';
+    container.setAttribute('role', 'alert');
+
+    const header = this.createHeader('Couldn’t translate that', payload.id, null, ICON_ALERT);
 
     const errorText = document.createElement('p');
     errorText.className = 'error-text';
     errorText.textContent = payload.error;
 
-    const hint = document.createElement('div');
-    hint.className = 'hint';
-    hint.textContent = 'Drag to move · Click to dismiss';
-
-    container.append(errorText, hint);
+    container.append(header, errorText);
     shadow.appendChild(container);
-    document.documentElement.appendChild(host);
-    this.overlays.set(payload.id, host);
-    this.addInteractionListeners(host, payload.id);
-    this.clampToViewport(host);
+    this.attach(payload.id, host, header);
   }
 
   removeOverlay(id: string): void {
@@ -116,6 +120,69 @@ export class InlineResultManager {
       existing.remove();
       this.overlays.delete(id);
     }
+  }
+
+  private mount(id: string, rect: InlineLoadingPayload['rect'], scrollX: number, scrollY: number) {
+    this.removeOverlay(id);
+    const host = this.createHost(id, rect, scrollX, scrollY);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.appendChild(this.createStyles());
+    return { host, shadow };
+  }
+
+  private attach(id: string, host: HTMLDivElement, dragHandle: HTMLElement): void {
+    document.documentElement.appendChild(host);
+    this.overlays.set(id, host);
+    this.addDragListeners(host, dragHandle);
+    this.clampToViewport(host);
+  }
+
+  private createHeader(label: string, id: string, copyText: string | null, leadingIcon?: string): HTMLDivElement {
+    const header = document.createElement('div');
+    header.className = 'header';
+
+    const title = document.createElement('span');
+    title.className = 'label';
+    if (leadingIcon) {
+      title.innerHTML = leadingIcon;
+      title.classList.add('label-alert');
+    }
+    title.append(document.createTextNode(label));
+
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+
+    if (copyText) {
+      const copy = this.iconButton(ICON_COPY, 'Copy translation');
+      copy.addEventListener('click', () => {
+        void navigator.clipboard.writeText(copyText).then(() => {
+          copy.innerHTML = ICON_CHECK;
+          copy.setAttribute('aria-label', 'Copied');
+          setTimeout(() => {
+            copy.innerHTML = ICON_COPY;
+            copy.setAttribute('aria-label', 'Copy translation');
+          }, 1500);
+        });
+      });
+      actions.appendChild(copy);
+    }
+
+    const close = this.iconButton(ICON_CLOSE, 'Close');
+    close.addEventListener('click', () => this.removeOverlay(id));
+    actions.appendChild(close);
+
+    header.append(title, actions);
+    return header;
+  }
+
+  private iconButton(icon: string, label: string): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-btn';
+    button.innerHTML = icon;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    return button;
   }
 
   private createHost(
@@ -145,40 +212,25 @@ export class InlineResultManager {
     return host;
   }
 
-  private addInteractionListeners(host: HTMLDivElement, id: string): void {
-    let isDragging = false;
-    let startX = 0;
-    let startY = 0;
-    let origLeft = 0;
-    let origTop = 0;
-
-    host.addEventListener('mousedown', (e) => {
-      isDragging = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      origLeft = parseFloat(host.style.left) || 0;
-      origTop = parseFloat(host.style.top) || 0;
+  // Only the header drags, so the translated text stays selectable.
+  private addDragListeners(host: HTMLDivElement, handle: HTMLElement): void {
+    handle.addEventListener('mousedown', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origLeft = parseFloat(host.style.left) || 0;
+      const origTop = parseFloat(host.style.top) || 0;
       e.preventDefault();
       e.stopPropagation();
 
       const onMouseMove = (moveEvent: MouseEvent) => {
-        const dx = moveEvent.clientX - startX;
-        const dy = moveEvent.clientY - startY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-          isDragging = true;
-          host.style.left = `${origLeft + dx}px`;
-          host.style.top = `${origTop + dy}px`;
-          host.style.cursor = 'grabbing';
-        }
+        host.style.left = `${origLeft + moveEvent.clientX - startX}px`;
+        host.style.top = `${origTop + moveEvent.clientY - startY}px`;
       };
 
       const onMouseUp = () => {
         document.removeEventListener('mousemove', onMouseMove);
         document.removeEventListener('mouseup', onMouseUp);
-        host.style.cursor = '';
-        if (!isDragging) {
-          this.removeOverlay(id);
-        }
       };
 
       document.addEventListener('mousemove', onMouseMove);
@@ -210,145 +262,176 @@ export class InlineResultManager {
     });
   }
 
-  private escapeHtml(text: string): string {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  }
-
   private createStyles(): HTMLStyleElement {
     const style = document.createElement('style');
     style.textContent = `
       :host {
         all: initial;
-        font-family: system-ui, -apple-system, sans-serif;
+        --bg: #ffffff;
+        --fg: #222222;
+        --muted: #6c6c6c;
+        --divider: #ebebeb;
+        --hover: #f2f2f2;
+        --accent: #cc4b12;
+        --danger: #c13515;
+        --warn: #b45309;
+        --ring: #222222;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :host {
+          --bg: #1e1e1e;
+          --fg: #ebebeb;
+          --muted: #a3a3a3;
+          --divider: #333333;
+          --hover: #2a2a2a;
+          --accent: #ff8a4c;
+          --danger: #ff7a66;
+          --warn: #fbbf24;
+          --ring: #ebebeb;
+        }
       }
 
       .container {
-        background: #1e293b;
-        color: #f1f5f9;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        background: var(--bg);
+        color: var(--fg);
         border-radius: 12px;
-        padding: 12px 14px;
-        box-shadow:
-          0 20px 48px rgba(0, 0, 0, 0.32),
-          0 0 0 1px rgba(255, 255, 255, 0.06);
-        cursor: grab;
-        transition: opacity 0.15s ease;
-        font-size: 13px;
-        line-height: 1.5;
-        max-height: 320px;
+        padding: 4px 16px 14px;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.18);
+        font-size: 14px;
+        line-height: 20px;
+        max-height: 340px;
         overflow-y: auto;
-        animation: fadeIn 0.18s ease-out;
+        animation: enter 200ms cubic-bezier(0.2, 0, 0, 1);
+        transform-origin: top left;
       }
 
-      .container:hover {
-        opacity: 0.92;
+      @keyframes enter {
+        from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+        to   { opacity: 1; transform: none; }
       }
 
-      @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(-4px); }
-        to   { opacity: 1; transform: translateY(0); }
-      }
-
-      /* Loading */
-      .loading {
+      .header {
         display: flex;
         align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 40px;
+        margin-right: -8px;
+        cursor: grab;
+        user-select: none;
+      }
+
+      .header:active { cursor: grabbing; }
+
+      .label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      .label-alert { color: var(--fg); font-size: 14px; font-weight: 600; }
+      .label-alert svg { color: var(--danger); flex-shrink: 0; }
+
+      .actions { display: flex; flex-shrink: 0; }
+
+      .icon-btn {
+        all: unset;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        color: var(--fg);
+        cursor: pointer;
+        transition: background-color 100ms ease-out;
+      }
+
+      .icon-btn:hover { background: var(--hover); }
+      .icon-btn:focus-visible { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ring); }
+
+      .translated {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        user-select: text;
+      }
+
+      .warn { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--warn); }
+
+      .original {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--divider);
+      }
+
+      .original summary {
+        width: fit-content;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--fg);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        cursor: pointer;
+        list-style: none;
+        border-radius: 4px;
+      }
+
+      .original summary::-webkit-details-marker { display: none; }
+      .original summary:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ring); }
+
+      .original p {
+        margin: 6px 0 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--muted);
+        white-space: pre-wrap;
+        word-break: break-word;
+        user-select: text;
+      }
+
+      .empty, .error-text { margin: 0; color: var(--muted); }
+
+      .loading {
+        display: inline-flex;
+        align-items: center;
         gap: 10px;
-        padding: 10px 14px;
+        padding: 10px 16px;
+        border-radius: 999px;
+        cursor: grab;
       }
 
       .spinner {
-        width: 16px; height: 16px;
-        border: 2px solid rgba(255,255,255,0.2);
-        border-top-color: #f59e0b;
+        width: 16px;
+        height: 16px;
+        border: 2px solid var(--divider);
+        border-top-color: var(--accent);
         border-radius: 50%;
         animation: spin 0.7s linear infinite;
         flex-shrink: 0;
       }
 
-      @keyframes spin {
-        to { transform: rotate(360deg); }
-      }
+      @keyframes spin { to { transform: rotate(360deg); } }
 
-      .loading-text {
-        color: #94a3b8;
-        font-size: 12px;
-        font-weight: 500;
-      }
+      .loading-text { font-size: 14px; font-weight: 500; color: var(--fg); }
 
-      /* Result */
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 8px;
-        gap: 8px;
-      }
+      .container::-webkit-scrollbar { width: 4px; }
+      .container::-webkit-scrollbar-thumb { background: var(--divider); border-radius: 4px; }
 
-      .lang {
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #f59e0b;
-      }
-
-      .confidence {
-        font-size: 11px;
-        font-weight: 600;
-        color: #64748b;
-        background: rgba(100, 116, 139, 0.15);
-        padding: 2px 7px;
-        border-radius: 999px;
-      }
-
-      .translated {
-        margin: 0;
-        font-size: 13px;
-        font-weight: 500;
-        color: #f1f5f9;
-        white-space: pre-wrap;
-        word-break: break-word;
-      }
-
-      .original {
-        margin: 8px 0 0;
-        font-size: 12px;
-        color: #64748b;
-        white-space: pre-wrap;
-        word-break: break-word;
-        border-top: 1px solid rgba(100, 116, 139, 0.2);
-        padding-top: 8px;
-      }
-
-      .empty {
-        margin: 0;
-        color: #64748b;
-        font-style: italic;
-      }
-
-      .hint {
-        margin-top: 8px;
-        font-size: 10px;
-        color: #475569;
-        text-align: right;
-      }
-
-      /* Error */
-      .error .error-text {
-        margin: 0;
-        color: #fca5a5;
-        font-size: 12px;
-      }
-
-      /* Scrollbar */
-      .container::-webkit-scrollbar {
-        width: 4px;
-      }
-      .container::-webkit-scrollbar-thumb {
-        background: rgba(255,255,255,0.12);
-        border-radius: 4px;
+      @media (prefers-reduced-motion: reduce) {
+        .container { animation: none; }
+        .spinner { animation-duration: 2s; }
       }
     `;
     return style;

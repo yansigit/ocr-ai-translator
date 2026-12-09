@@ -26,7 +26,7 @@ export function SettingsView() {
   }
 
   return (
-    <div className="animate-rise space-y-4">
+    <div className="animate-rise">
       <ApiSettings
         connectionMessage={result ? (result.success ? `Connected (${result.model})` : result.error ?? 'Connection failed') : null}
         connectionStatus={status}

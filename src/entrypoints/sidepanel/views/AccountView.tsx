@@ -70,10 +70,10 @@ export function AccountView() {
 
       {/* Canceling notice */}
       {isCanceling && cancelDate && (
-        <Card className="border-yellow-500/50 bg-yellow-500/5 space-y-1">
-          <div className="flex items-center gap-2 text-yellow-600 dark:text-yellow-400">
+        <Card className="border-warning/40 bg-warning/5 space-y-1">
+          <div className="flex items-center gap-2 text-warning">
             <AlertTriangle className="h-4 w-4" />
-            <CardTitle className="text-sm text-yellow-600 dark:text-yellow-400">Subscription ending</CardTitle>
+            <CardTitle className="text-sm text-warning">Subscription ending</CardTitle>
           </div>
           <CardDescription>
             Your {profile.plan.name} plan will be canceled on {cancelDate}. You can reactivate from the billing portal.
@@ -87,7 +87,7 @@ export function AccountView() {
       {/* Profile */}
       <Card className="space-y-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-foreground text-background">
             <UserIcon className="h-5 w-5" />
           </div>
           <div>
@@ -96,7 +96,7 @@ export function AccountView() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+          <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground">
             {profile.plan.name}
           </span>
           <span className="text-xs text-muted-foreground">
@@ -114,9 +114,9 @@ export function AccountView() {
               <span className="text-muted-foreground">Daily</span>
               <span className="font-medium">{profile.usage.daily} / {profile.usage.dailyLimit}</span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-accent">
               <div
-                className="h-full rounded-full bg-primary transition-all"
+                className="h-full rounded-full bg-foreground transition-[width] duration-300"
                 style={{ width: `${usagePercent}%` }}
               />
             </div>
@@ -126,9 +126,9 @@ export function AccountView() {
               <span className="text-muted-foreground">Monthly</span>
               <span className="font-medium">{profile.usage.monthly} / {profile.usage.monthlyLimit}</span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-accent">
               <div
-                className="h-full rounded-full bg-primary transition-all"
+                className="h-full rounded-full bg-foreground transition-[width] duration-300"
                 style={{ width: `${monthlyPercent}%` }}
               />
             </div>

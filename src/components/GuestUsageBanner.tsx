@@ -37,12 +37,12 @@ export function GuestUsageBanner({ onSignIn }: GuestUsageBannerProps) {
 
   if (limitReached) {
     return (
-      <div className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm">
-        <p className="font-medium text-destructive">Daily free limit reached</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Create a free account for more translations.
+      <div className="mb-6 rounded-[var(--radius)] border border-border p-4">
+        <p className="text-sm font-semibold text-foreground">You've used today's free translations</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Create a free account to keep translating. Guest translations reset tomorrow.
         </p>
-        <Button className="mt-2 w-full text-xs py-1.5" variant="primary" onClick={onSignIn}>
+        <Button className="mt-3 w-full" variant="primary" onClick={onSignIn}>
           Sign up for free
         </Button>
       </div>
@@ -50,16 +50,27 @@ export function GuestUsageBanner({ onSignIn }: GuestUsageBannerProps) {
   }
 
   return (
-    <div className="mb-3 rounded-xl border border-border/60 bg-card/65 px-3 py-2 text-xs text-muted-foreground">
-      <span className="font-medium text-foreground">{count}</span> / {GUEST_DAILY_LIMIT} free translations used today
-      {count >= 3 && (
-        <>
-          {' '}&middot;{' '}
-          <button className="underline hover:text-foreground" onClick={onSignIn}>
-            Sign up for more
+    <div className="mb-6">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>
+          <span className="font-semibold text-foreground">{count}</span> / {GUEST_DAILY_LIMIT} free translations used today
+        </span>
+        {count >= 3 ? (
+          <button className="font-semibold text-foreground underline underline-offset-2" onClick={onSignIn} type="button">
+            Get more
           </button>
-        </>
-      )}
+        ) : null}
+      </div>
+      <div
+        aria-label="Free translations used today"
+        aria-valuemax={GUEST_DAILY_LIMIT}
+        aria-valuemin={0}
+        aria-valuenow={count}
+        className="mt-2 h-1 overflow-hidden rounded-full bg-accent"
+        role="progressbar"
+      >
+        <div className="h-full rounded-full bg-foreground transition-[width] duration-300" style={{ width: `${(count / GUEST_DAILY_LIMIT) * 100}%` }} />
+      </div>
     </div>
   );
 }

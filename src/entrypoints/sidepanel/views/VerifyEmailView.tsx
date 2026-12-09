@@ -1,7 +1,7 @@
 import { Mail, RefreshCw, LogOut, CheckCircle } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardDescription, CardTitle } from '@/components/ui/card';
+import { CardDescription, CardTitle } from '@/components/ui/card';
 
 interface VerifyEmailViewProps {
   email: string;
@@ -57,25 +57,25 @@ export function VerifyEmailView({ email, onResend, onCheckStatus, onLogout }: Ve
   };
 
   return (
-    <div className="flex min-h-[400px] flex-col items-center justify-center px-4">
-      <Card className="w-full max-w-sm space-y-4 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-          <Mail className="h-6 w-6 text-primary" />
+    <div className="animate-rise py-6">
+      <div className="space-y-4 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+          <Mail className="h-6 w-6 text-foreground" strokeWidth={1.75} />
         </div>
-        <CardTitle className="text-xl">Check your email</CardTitle>
+        <CardTitle className="text-[22px] leading-[26px] tracking-[-0.02em]">Check your email</CardTitle>
         <CardDescription className="text-sm leading-relaxed">
           We sent a verification link to <strong className="text-foreground">{email}</strong>.
           Please verify your email to start using translation features.
         </CardDescription>
 
         {sent ? (
-          <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-600 dark:text-emerald-400">
+          <p className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
             Verification email sent!
           </p>
         ) : null}
 
         {error ? (
-          <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+          <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
         ) : null}
 
         <Button
@@ -105,7 +105,7 @@ export function VerifyEmailView({ email, onResend, onCheckStatus, onLogout }: Ve
           <LogOut className="h-3.5 w-3.5" />
           Sign out
         </button>
-      </Card>
+      </div>
     </div>
   );
 }
